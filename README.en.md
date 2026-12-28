@@ -23,6 +23,21 @@ Community plugin, not an official DeepSeek AI product.
 - Settings page: auto-read replies, read in conversation mode, barge-in, filler-word stripping, VAD silence, language, speech rate, voice, service check
 - Auto-starts the bundled `server.py` detached on port 8790 when missing, so dictation works after a DSH restart
 
+## Why tinyasr: compared with the old faster-whisper large-v3
+
+This plugin's predecessor transcribed on the GPU with faster-whisper large-v3 (the 8790 service from the dsh-local-asr era). It now uses the bundled tinyasr CPU model instead:
+
+| Aspect | Old: faster-whisper large-v3 | Now: tinyasr |
+|---|---|---|
+| Runtime device | GPU (CUDA) | Pure CPU, zero VRAM |
+| VRAM footprint | ~3.5GB resident (per this repo's `server.py` notes) | 0 |
+| Model size on disk | ~3GB (float16 weights) | ~67MB (zh 35.5MB + ar 29.8MB + vad 1.8MB, measured) |
+| Transcription speed | GPU, lazy-loaded and kept resident | Measured locally: ~2.8s first call on a 10.5s clip (worker cold start), ~1.4s reused |
+| Coexistence with local LLMs | Contends for VRAM with 8B / ComfyUI | Zero VRAM, no conflict |
+| Accuracy positioning | Large model, stronger on long audio / complex scenes | Dictation is short-form and low-concurrency; tinyasr is sufficient |
+
+In one line: tinyasr trades ~1/50 of the model size and all of the 3.5GB resident VRAM for nothing lost in the short-utterance "speech to composer" scenario. Speeds are local loopback measurements (`test_zh.wav`); large-v3 has no same-method timing on record, so no number is claimed.
+
 ## Self-contained layout
 
 ```
@@ -32,7 +47,7 @@ dsh-asr-voice/
 ├─ start.bat                       # starts the backend hidden on loopback 8790
 ├─ tinyasr/
 │  ├─ venv/                        # dedicated tinyasr Python environment
-│  └─ models/                      # zh/ar/vad model cache (~88MB)
+│  └─ models/                      # zh/ar/vad model cache (~67MB, measured)
 ├─ tts_worker.ps1 / tts_wav.ps1    # system Chinese voice read-aloud scripts
 └─ cordis.patch.yml                # DSH bundle patch
 ```
@@ -44,7 +59,63 @@ dsh-asr-voice/
 
 ## Installation
 
-Install from the DSH plugin market, or mount the directory as `node_modules/dsh-asr-voice` via `file:` / `link:`. It has no dependency on `@handelxh/dsh-voice`.
+No dependency on `@handelxh/dsh-voice`. Pick one of four methods:
+
+**Method 1: DSH plugin market (recommended)**
+
+1. Open the DSH plugin market, search for "dsh-asr-voice" (本地语音输入与朗读), and install
+2. Restart DSH when it finishes
+
+**Method 2: npm install**
+
+1. Run under the profile directory (`~/.dsh/profiles/<profile>/`):
+   ```powershell
+   npm install dsh-asr-voice
+   ```
+   Pulls the latest release from the npm registry into `node_modules`; the plugin lands in the profile's `package.json` dependencies
+2. Restart DSH when it finishes
+
+**Method 3: source mount (if you want to edit the code)**
+
+1. Clone it under the profile directory (`~/.dsh/profiles/<profile>/`) — no target path needed, it creates `dsh-asr-voice` in the current directory (put it wherever you like):
+   ```powershell
+   git clone https://github.com/CuillaUI/dsh-asr-voice
+   ```
+2. Mount it into the profile's `node_modules` (run in the same directory as step 1):
+   ```powershell
+   npm install ./dsh-asr-voice   # file: copy, relative path
+   # or use npm link to keep a symlink so source edits take effect
+   ```
+
+**Method 4: GitHub install (straight from GitHub, no clone, no registry)**
+
+1. One command, run under the profile directory (`~/.dsh/profiles/<profile>/`):
+   ```powershell
+   npm install github:CuillaUI/dsh-asr-voice
+   ```
+   npm pulls the repo's default branch directly into `node_modules` — no manual clone, bypasses the npm registry
+2. **One-liner (let DSH do it for you)**: paste this to DSH —
+   > Install https://github.com/CuillaUI/dsh-asr-voice as a plugin for me, and restart DSH when done
+
+   DSH runs the `npm install github:…` command in your profile and restarts on its own
+
+**First-time setup (once per machine)**
+
+3. Inside the cloned `dsh-asr-voice` directory, activate the bundled tinyasr venv once to fix the absolute paths inside it:
+   ```powershell
+   .\tinyasr\venv\Scripts\activate
+   ```
+4. Set `DSH_ASR_PYTHON` to a Python interpreter that has `fastapi`, `uvicorn`, `av`, and `numpy` (used by the 8790 auto-start). Or skip it and run `start.bat` manually.
+
+## Setup & verification
+
+1. Add the config below to `cordis.patch.yml` and restart DSH
+2. A microphone button should appear next to the composer; run "service check" in settings — 8790 should show online
+3. Optional CLI smoke test:
+   ```powershell
+   curl.exe -s -F "file=@test_zh.wav" -F "model=tinyasr" http://127.0.0.1:8790/audio/transcriptions
+   ```
+   A response containing `text` means the transcription pipeline works
 
 ## Configuration
 

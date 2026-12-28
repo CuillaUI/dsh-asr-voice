@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 未发布（纯文档改动，随下次代码改动一并发布）
+
+- README.md / README.en.md 新增「tinyasr vs 旧模型（faster-whisper large-v3）对比」小节：设备、显存、模型体积、实测速度、共存与精度定位；模型缓存体积按实测修正为约 67MB（原写约 88MB）。
+- README.md / README.en.md 安装章节从一句话扩写为完整步骤：市场安装 / npm 安装 / 源码挂载 / GitHub 直装（`npm install github:…` + 发给 DSH 的一句话安装短语）四种方式、换机器首次初始化（venv 激活 + DSH_ASR_PYTHON）、配置后的验证与冒烟测试。
+- README.md / README.en.md 不再暴露本机绝对路径：`D:\Programs\…` 全部改为相对路径（clone 不带目标路径、`npm install ./dsh-asr-voice`、`.\tinyasr\venv\Scripts\activate`）。
+
 ## 1.0.0
 
 - 从 `@handelxh/dsh-voice` 前端瘦身整合为自有语音按钮模块：浏览器录音、16kHz WAV 编码、VAD 断句、自动发送、系统中文语音朗读。

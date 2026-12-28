@@ -23,6 +23,21 @@ homepage: cuillaui.github.io
 - 设置页：自动朗读新回复、对话模式朗读、允许说话打断、过滤口语填充词、断句等待、语言、语速、音色、服务检查
 - 8790 服务不在线时自动 detached 拉起同目录 `server.py`，DSH 重启后无需手动启动
 
+## 为什么用 tinyasr：与旧模型（faster-whisper large-v3）对比
+
+本插件的前身转写走 GPU 上的 faster-whisper large-v3（dsh-local-asr 时代的 8790 服务），现已全部换成本仓库自带的 tinyasr CPU 模型：
+
+| 维度 | 旧：faster-whisper large-v3 | 现：tinyasr |
+|---|---|---|
+| 运行设备 | GPU（CUDA） | 纯 CPU，零显存 |
+| 显存占用 | 约 3.5GB 常驻（本仓库 `server.py` 注释口径） | 0 |
+| 模型体积（磁盘） | 约 3GB（float16 权重） | 约 67MB（zh 35.5MB + ar 29.8MB + vad 1.8MB） |
+| 转写速度 | GPU，模型懒加载常驻 | 本机实测：10.5s 音频首调约 2.8s（含 worker 冷启动），复用约 1.4s |
+| 与本地大模型共存 | 挤占显存，与 8B/ComfyUI 等不能长期同驻 | 零显存，互不影响 |
+| 精度定位 | 大模型，长音频/复杂场景更强 | 语音输入是短句、低并发场景，日常听写足够 |
+
+取舍一句话：tinyasr 用约 1/50 的模型体积、零显存换掉了 3.5GB 常驻显存，对本插件「说话转输入框」的短句场景是净收益；速度为本机回环实测（`test_zh.wav`），large-v3 无同口径留档计时故不填数。
+
 ## 仓库结构（自包含）
 
 ```
@@ -32,7 +47,7 @@ dsh-asr-voice/
 ├─ start.bat                       # 启动后端（隐藏窗口，8790）
 ├─ tinyasr/
 │  ├─ venv/                        # tinyasr 专用 Python 环境
-│  └─ models/                      # zh/ar/vad 模型缓存（约 88MB）
+│  └─ models/                      # zh/ar/vad 模型缓存（约 67MB，实测）
 ├─ tts_worker.ps1 / tts_wav.ps1    # 系统中文语音朗读脚本
 └─ cordis.patch.yml                # DSH bundle patch
 ```
@@ -44,7 +59,63 @@ dsh-asr-voice/
 
 ## 安装
 
-在 DSH 插件市场安装本插件，或以 `file:` / `link:` 方式挂载到 profile 的 `node_modules/dsh-asr-voice`。不依赖 `@handelxh/dsh-voice`。
+不依赖 `@handelxh/dsh-voice`。四种方式任选其一：
+
+**方式一：DSH 插件市场（推荐）**
+
+1. 打开 DSH 的插件市场，搜索「本地语音输入与朗读」（dsh-asr-voice），点安装
+2. 装完重启 DSH
+
+**方式二：npm 安装**
+
+1. 在 profile 目录（`~/.dsh/profiles/<profile>/`）下执行：
+   ```powershell
+   npm install dsh-asr-voice
+   ```
+   从 npm registry 拉最新版装进 `node_modules`，插件出现在 profile 的 `package.json` 依赖里
+2. 装完重启 DSH
+
+**方式三：源码挂载（想改代码用）**
+
+1. 在 profile 目录（`~/.dsh/profiles/<profile>/`）下 clone（不写目标路径，默认在当前目录建 `dsh-asr-voice`；想放别处自行替换）：
+   ```powershell
+   git clone https://github.com/CuillaUI/dsh-asr-voice
+   ```
+2. 挂载到 profile 的 `node_modules`（同在第 1 步的目录里执行）：
+   ```powershell
+   npm install ./dsh-asr-voice   # file: 拷贝式，相对路径
+   # 或用 npm link 保持软链，改源目录即生效
+   ```
+
+**方式四：GitHub 安装（不 clone，直接从 GitHub 装）**
+
+1. 一条命令，在 profile 目录（`~/.dsh/profiles/<profile>/`）下执行：
+   ```powershell
+   npm install github:CuillaUI/dsh-asr-voice
+   ```
+   npm 直接拉 GitHub 仓库默认分支装进 `node_modules`，不需要先 clone、不经过 npm registry
+2. **一句话安装（让 DSH 代劳）**：把这句话发给 DSH——
+   > 把 https://github.com/CuillaUI/dsh-asr-voice 装成我的插件，装完重启 DSH
+
+   DSH 会自己在 profile 里跑上面的 `npm install github:…` 并完成重启
+
+**首次初始化（换机器必做一次）**
+
+3. 在 clone 出来的 `dsh-asr-voice` 目录里激活随仓库提供的 tinyasr venv 一次，修正 venv 内的绝对路径：
+   ```powershell
+   .\tinyasr\venv\Scripts\activate
+   ```
+4. 设置环境变量 `DSH_ASR_PYTHON` 指向装有 `fastapi`、`uvicorn`、`av`、`numpy` 的 Python（8790 自动拉起用它）；也可不设，改为手动跑 `start.bat`
+
+## 配置与验证
+
+1. 按下节写入 `cordis.patch.yml`，重启 DSH
+2. 输入框右侧应出现麦克风按钮；设置页点「服务检查」应显示 8790 在线
+3. 命令行冒烟（可选）：
+   ```powershell
+   curl.exe -s -F "file=@test_zh.wav" -F "model=tinyasr" http://127.0.0.1:8790/audio/transcriptions
+   ```
+   返回含 `text` 即转写链路正常
 
 ## 配置
 
