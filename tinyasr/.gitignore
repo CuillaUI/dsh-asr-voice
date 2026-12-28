@@ -1,0 +1,3 @@
+# tinyasr 专用虚拟环境与模型缓存随包提供；仅忽略 Python 字节码缓存
+__pycache__/
+*.pyc

@@ -1,0 +1,60 @@
+{
+  "name": "dsh-asr-voice",
+  "version": "1.0.8",
+  "description": "DSH 本地语音输入与朗读插件：浏览器录音经本机 8790 tinyasr CPU 转写，系统中文语音朗读，零显存、音频不出本机。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CuillaUI/dsh-asr-voice.git"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "tts_worker.ps1",
+    "tts_wav.ps1",
+    "server.py",
+    "tinyasr_worker.py",
+    "start.bat",
+    "tinyasr",
+    "cordis.patch.yml",
+    "icon-256.png",
+    "README.md",
+    "README.en.md",
+    "screenshots.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "voice",
+    "speech-to-text",
+    "tinyasr",
+    "tts"
+  ],
+  "author": "CuillaUI",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "homepage": "https://cuillaui.github.io/",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  }
+}
