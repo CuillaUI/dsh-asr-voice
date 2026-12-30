@@ -55,7 +55,9 @@ dsh-asr-voice/
 ## 前置依赖
 
 - 后端 `server.py` 需要 Python 环境安装 `fastapi`、`uvicorn`、`av`、`numpy`；`tinyasr\venv` 已随仓库提供（基于 Python 3.12，首次使用需在本机激活一次以修正 venv 绝对路径）
+- 模型文件：`tinyasr/models/` 目录下已包含 `zh`（中文，35.5MB）、`ar`（阿拉伯文，29.8MB）、`vad`（语音活动检测，1.8MB）三个模型文件，无需额外下载
 - 如用 `start.bat` 或自动拉起，设置环境变量 `DSH_ASR_PYTHON` 指向该 Python 解释器；`DSH_LOCAL_ASR_SCRIPT` 可选，默认同目录 `server.py`
+- **显存**：本插件为纯 CPU 方案，零显存占用，任意配置的显卡均可兼容
 
 ## 安装
 
@@ -106,6 +108,41 @@ dsh-asr-voice/
    .\tinyasr\venv\Scripts\activate
    ```
 4. 设置环境变量 `DSH_ASR_PYTHON` 指向装有 `fastapi`、`uvicorn`、`av`、`numpy` 的 Python（8790 自动拉起用它）；也可不设，改为手动跑 `start.bat`
+
+## 常见问题
+
+**Q1：安装后没有麦克风按钮**
+- 检查 `cordis.patch.yml` 是否已正确写入并重启 DSH
+- 确保 8790 服务已启动：设置页「服务检查」应显示在线
+- 若使用自动拉起，确认 `start.bat` 已以管理员身份运行或 8790 端口未被占用
+
+**Q2：转写返回空文本或频繁报错**
+- 确认已激活 `tinyasr\venv` 并修正过绝对路径（首次必做）
+- 检查 `DSH_ASR_PYTHON` 是否指向含 `fastapi`、`uvicorn`、`av`、`numpy` 的 Python
+- 确认 `test_zh.wav` 文件存在且为 16kHz 单声道 WAV 格式
+
+**Q3：TTS 朗读无声音或报错**
+- 检查系统是否安装中文语音：Windows 设置 → 时间和语言 → 语音 → 添加语音
+- `tts_worker.ps1` 需要 `zh-CN-XiaoxiaoNeural` 等系统声源，若缺失请在 Windows “语音”设置中启用
+
+**Q4：首次使用很慢（首调卡顿）**
+- 现象：首次转写 10.5s 音频约需 2.8s，含 worker 冷启动
+- 解释：tinyasr worker 需要首次加载模型至内存，随后复用将恢复 ~1.4s 水平
+- 对策：首次使用后的后续转写将不再受冷启动影响；如需立即加速，可手动启动 `start.bat` 预热模型
+
+## 更新与卸载
+
+**更新插件**
+
+- **npm 安装用户**：在 profile 目录下执行 `npm update dsh-asr-voice` 并重启 DSH
+- **源码/挂载用户**：`git pull` 后重新 `npm install ./dsh-asr-voice`（或 `npm link`）并重启 DSH
+- **GitHub 一键**：发送“把 https://github.com/CuillaUI/dsh-asr-voice 更新成我的插件，并重启 DSH”给 DSH
+
+**卸载插件**
+
+- **npm 用户**：在 profile 目录下执行 `npm uninstall dsh-asr-voice`，删除 `package.json` 中的依赖项，重启 DSH
+- **源码用户**：删除 profile 中的 `node_modules\dsh-asr-voice` 及 `package.json` 中的相关依赖
+- **手动清理**：删除 `~/.dsh/storages/dsh-asr-voice/` 下的日志与设置（可选，保留即可延续上次设置）
 
 ## 配置与验证
 

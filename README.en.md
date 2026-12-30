@@ -107,6 +107,41 @@ No dependency on `@handelxh/dsh-voice`. Pick one of four methods:
    ```
 4. Set `DSH_ASR_PYTHON` to a Python interpreter that has `fastapi`, `uvicorn`, `av`, and `numpy` (used by the 8790 auto-start). Or skip it and run `start.bat` manually.
 
+## Frequently asked questions
+
+**Q1: No microphone button after installation**
+- Check that `cordis.patch.yml` has been written correctly and restart DSH
+- Ensure the 8790 service is running: the "service check" in settings should show online
+- If using auto-start, confirm that `start.bat` was run as administrator or that port 8790 is not occupied
+
+**Q2: Transcription returns empty text or frequent errors**
+- Confirm that `tinyasr\venv` has been activated and the absolute paths were fixed (mandatory on first use)
+- Check that `DSH_ASR_PYTHON` points to a Python containing `fastapi`, `uvicorn`, `av`, and `numpy`
+- Verify that `test_zh.wav` exists and is a 16kHz mono WAV file
+
+**Q3: TTS silent or errors**
+- Check whether the system has Chinese speech installed: Windows Settings → Time & language → Speech → Add voice
+- `tts_worker.ps1` requires a system voice such as `zh-CN-XiaoxiaoNeural`; if missing, enable it in Windows "Speech" settings
+
+**Q4: First run is slow (initial model load)**
+- Symptom: First transcription of a 10.5s audio clip takes ~2.8s, including worker cold start
+- Explanation: The tinyasr worker needs to load the model into memory on first use; subsequent calls reuse the cached model at ~1.4s
+- After the first run, future transcriptions will not be affected by the cold start; to accelerate immediately, manually start `start.bat` to warm up the model
+
+## Update & uninstall
+
+**Update the plugin**
+
+- **npm users**: run `npm update dsh-asr-voice` in the profile directory and restart DSH
+- **source/mount users**: `git pull` then re-run `npm install ./dsh-asr-voice` (or `npm link`) and restart DSH
+- **GitHub one-click**: send "Install https://github.com/CuillaUI/dsh-asr-voice as my plugin and restart DSH when done" to DSH
+
+**Uninstall the plugin**
+
+- **npm users**: run `npm uninstall dsh-asr-voice` in the profile directory, remove the dependency from `package.json`, and restart DSH
+- **source users**: delete `node_modules\dsh-asr-voice` from the profile and clean up `package.json` entries
+- **manual cleanup**: optionally remove `~/.dsh/storages/dsh-asr-voice/` logs and settings (keeping them will preserve the last configuration)
+
 ## Setup & verification
 
 1. Add the config below to `cordis.patch.yml` and restart DSH

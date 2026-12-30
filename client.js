@@ -30,16 +30,18 @@
       const React = require('react')
       const h = React.createElement
       const NS = 'dsh-asr-voice'
-      const VERSION = '1.0.0'
+      const VERSION = '1.0.11'
       const STORAGE_KEY = 'dsh.asrVoice.v1'
       const TARGET_RATE = 16000
+      // 断句档位：1.5 / 2 / 3 秒，默认 3 秒留出思考停顿，避免话没想完就自动发送
+      const SILENCE_OPTIONS = [1500, 2000, 3000]
       const DEFAULTS = {
         autoRead: false,
         convRead: false, // 本机补丁：对话模式是否朗读回复（默认关）
         rate: 1,
         language: 'auto',
         bargeIn: true,
-        vadSilenceMs: 750,
+        vadSilenceMs: 3000, // 本机补丁：默认 3 秒留出思考时间，可切到 1.5 / 2 秒
         stripFillers: true, // 本机补丁：过滤口语填充词（默认开，设置里可关）
       }
 
@@ -57,7 +59,7 @@
             rate: typeof parsed.rate === 'number' && parsed.rate >= 0.5 && parsed.rate <= 2 ? parsed.rate : DEFAULTS.rate,
             language: parsed.language === 'zh' || parsed.language === 'en' ? parsed.language : 'auto',
             bargeIn: parsed.bargeIn !== false,
-            vadSilenceMs: typeof parsed.vadSilenceMs === 'number' && parsed.vadSilenceMs >= 300 && parsed.vadSilenceMs <= 3000 ? parsed.vadSilenceMs : DEFAULTS.vadSilenceMs,
+            vadSilenceMs: SILENCE_OPTIONS.includes(parsed.vadSilenceMs) ? parsed.vadSilenceMs : DEFAULTS.vadSilenceMs, // 旧档位自动回落到默认 3 秒
             stripFillers: parsed.stripFillers !== false, // 本机补丁：默认开，显式 false 才关
           }
         } catch {
@@ -401,7 +403,7 @@
       }
       const VAD = {
         startRms: 0.014,
-        silenceMs: 750,
+        silenceMs: 3000,
         minSpeechMs: 450,
         maxMs: 25000,
       }
@@ -642,7 +644,8 @@
                 heardSpeech = true
                 lastVoiceAt = now
               }
-              if (heardSpeech && now - lastVoiceAt > (loadSettings().vadSilenceMs || VAD.silenceMs) && now - startedAt > VAD.minSpeechMs) {
+              const silenceLimit = loadSettings().vadSilenceMs || VAD.silenceMs // 当前断句等待档位
+              if (heardSpeech && now - lastVoiceAt > silenceLimit && now - startedAt > VAD.minSpeechMs) {
                 void finish(true)
               } else if (now - startedAt > VAD.maxMs) {
                 void finish(true)
@@ -866,17 +869,16 @@
           key: 'silence',
           type: 'button',
           className: 'dsh-voice-silence',
-          title: '停顿多久算一句话结束（点击切换 0.5 / 0.75 / 1.0 / 1.5 秒）',
+          title: '停顿多久算一句话结束（点击切换 1.5 / 2 / 3 秒；默认 3 秒留出思考时间）',
           style: { ...buttonStyle, marginLeft: 4, fontSize: 11 },
           onClick: () => {
-            const values = [500, 750, 1000, 1500]
-            const index = values.indexOf(silence)
-            const next = values[(index + 1) % values.length]
+            const index = SILENCE_OPTIONS.indexOf(silence)
+            const next = SILENCE_OPTIONS[(index + 1) % SILENCE_OPTIONS.length]
             setSilence(next)
             const settings = loadSettings()
             saveSettings({ ...settings, vadSilenceMs: next })
           },
-        }, `断句 ${(silence / 1000).toFixed(silence % 1000 === 0 ? 1 : 2)}s`))
+        }, `断句 ${(silence / 1000).toFixed(1)}s`))
         }
         if (message !== '') {
           nodes.push(h('span', { key: 'msg', style: { color: '#ff9a6a', fontSize: 12, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' } }, message))
@@ -1096,15 +1098,14 @@
         rows.push(row('对话模式朗读回复', '免手对话时朗读助手回复（关闭后仅语音输入转写，回复不播报）。', toggle('convRead')))
         rows.push(row('允许说话打断', '朗读时直接说话即可停止（外放可能误触发，戴耳机更稳）。', toggle('bargeIn')))
         rows.push(row('过滤口语填充词', '自动去掉句首/句末的「嗯、呃、那个、就是说」等口癖，不改动正文。', toggle('stripFillers')))
-        rows.push(row('断句等待', '停顿多久算说完一句；越短响应越快，但长句可能被切断。', h('select', {
+        rows.push(row('断句等待', '停顿多久算说完一句；默认 3 秒留出思考时间，也可选 1.5 / 2 秒更快响应。', h('select', {
           value: String(settings.vadSilenceMs),
           onChange: (event) => update({ vadSilenceMs: Number(event.target.value) }),
           style: { padding: '4px 6px', borderRadius: 6, background: 'var(--dsw-alias-bg-secondary, rgba(255,255,255,0.08))', color: 'inherit', border: '1px solid rgba(255,255,255,0.16)' },
         }, [
-          h('option', { key: '500', value: '500' }, '0.5 秒'),
-          h('option', { key: '750', value: '750' }, '0.75 秒'),
-          h('option', { key: '1000', value: '1000' }, '1.0 秒'),
           h('option', { key: '1500', value: '1500' }, '1.5 秒'),
+          h('option', { key: '2000', value: '2000' }, '2 秒'),
+          h('option', { key: '3000', value: '3000' }, '3 秒（默认，留出思考时间）'),
         ])))
         rows.push(row('语言', '自动按内容选择中/英文音色；语音识别自动检测中英文。', h('select', {
           value: settings.language,

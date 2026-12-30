@@ -1,6 +1,6 @@
 {
   "name": "dsh-asr-voice",
-  "version": "1.0.8",
+  "version": "1.0.11",
   "description": "DSH 本地语音输入与朗读插件：浏览器录音经本机 8790 tinyasr CPU 转写，系统中文语音朗读，零显存、音频不出本机。",
   "repository": {
     "type": "git",
