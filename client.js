@@ -30,7 +30,7 @@
       const React = require('react')
       const h = React.createElement
       const NS = 'dsh-asr-voice'
-      const VERSION = '1.0.12'
+      const VERSION = '1.0.13'
       const STORAGE_KEY = 'dsh.asrVoice.v1'
       const TARGET_RATE = 16000
       // 断句档位：1.5 / 2 / 3 秒，默认 3 秒留出思考停顿，避免话没想完就自动发送
